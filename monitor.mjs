@@ -30,6 +30,14 @@ async function findPage(context, locate) {
 async function login(context) {
   const page = await context.newPage();
   await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
+
+  const privacyFrame = page.locator('#respect-privacy-frame');
+  if (await privacyFrame.isVisible()) {
+    await privacyFrame.contentFrame().getByRole('button', { name: 'Zgadzam się', exact: true })
+      .click({ timeout: 10000 }).catch(() => {
+        throw new MonitorError('Не удалось закрыть окно cookies на странице входа.');
+      });
+  }
   const loginInput = page.getByLabel(/^Login\s*:/i);
   await loginInput.waitFor({ timeout: 10000 }).catch(() => {
     throw new MonitorError('Не найдено поле логина на странице входа.');
