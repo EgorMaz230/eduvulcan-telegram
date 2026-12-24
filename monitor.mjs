@@ -236,7 +236,7 @@ async function main() {
     if (mode === 'preview') return;
 
     stage = 'Состояние и уведомления';
-    const result = await publish([...grades, ...cancellations], required('STATE_KEY'), githubStore(), telegramSender());
+    const result = await publish([...grades, ...cancellations], required('STATE_KEY'), githubStore(), await telegramSender());
     console.log(result.baseline ? 'Исходное состояние сохранено.' : `Уведомлений отправлено: ${result.sent}.`);
   } catch (error) {
     // Playwright errors can include selectors, account names and page content.

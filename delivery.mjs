@@ -86,12 +86,26 @@ export function githubStore() {
   };
 }
 
-export function telegramSender() {
+export async function telegramSender() {
   const token = required('TELEGRAM_BOT_TOKEN');
   const chatId = required('TELEGRAM_CHAT_ID');
   if (!/^\d+:[\w-]+$/.test(token) || !/^[1-9]\d*$/.test(chatId)) {
     throw new MonitorError('Проверьте токен Telegram и числовой ID личного чата.');
   }
+  const check = await fetch(`https://api.telegram.org/bot${token}/getChat`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ chat_id: chatId }),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!check.ok) {
+    throw new MonitorError(`Telegram не подтвердил доступ к чату (HTTP ${check.status}). Проверьте токен и ID, затем нажмите Start в чате с ботом.`);
+  }
+  const chat = await check.json();
+  if (!chat.ok || chat.result?.type !== 'private' || String(chat.result.id) !== chatId) {
+    throw new MonitorError('Telegram не подтвердил указанный личный чат.');
+  }
+  console.log('Доступ к личному чату Telegram подтверждён.');
   return async message => {
     const response = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
       method: 'POST',
