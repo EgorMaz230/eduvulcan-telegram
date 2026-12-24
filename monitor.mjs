@@ -30,11 +30,19 @@ async function findPage(context, locate) {
 async function login(context) {
   const page = await context.newPage();
   await page.goto(loginUrl, { waitUntil: 'domcontentloaded' });
-  await page.getByLabel(/^Login\s*:/i).fill(required('EDUVULCAN_EMAIL'));
-  await action(page, 'Dalej').click();
+  const loginInput = page.getByLabel(/^Login\s*:/i);
+  await loginInput.waitFor({ timeout: 10000 }).catch(() => {
+    throw new MonitorError('Не найдено поле логина на странице входа.');
+  });
+  await loginInput.fill(required('EDUVULCAN_EMAIL'), { timeout: 10000 });
+  await action(page, 'Dalej').click({ timeout: 10000 }).catch(() => {
+    throw new MonitorError('Кнопка Dalej на первом шаге входа недоступна.');
+  });
 
-  const password = page.getByLabel(/^Hasło użytkownika\s*:/i).filter({ visible: true });
-  await password.waitFor();
+  const password = page.locator('input[type=password]:visible');
+  await password.waitFor({ timeout: 12000 }).catch(() => {
+    throw new MonitorError('После ввода логина не появилась форма пароля.');
+  });
   if (new URL(page.url()).origin !== new URL(loginUrl).origin) {
     throw new MonitorError('Форма пароля открылась на другом домене.');
   }
@@ -57,7 +65,9 @@ async function login(context) {
     await delay(500);
   }
   if (!ready) throw new MonitorError('Вход остановлен на проверке eduVULCAN.');
-  await submit.click();
+  await submit.click({ timeout: 10000 }).catch(() => {
+    throw new MonitorError('Кнопка Zaloguj на втором шаге входа недоступна.');
+  });
 
   const diary = await findPage(context, tab => action(tab, 'Dostęp do Dziennika'));
   const tutorial = action(diary, 'Zamknij samouczek');
