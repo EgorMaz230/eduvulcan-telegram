@@ -1,0 +1,48 @@
+name: eduVULCAN monitor
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "preview: counts only; live: baseline or Telegram notifications"
+        type: choice
+        options: [preview, live]
+        default: preview
+  schedule:
+    - cron: '17 */2 * * *'
+
+concurrency:
+  group: eduvulcan-monitor
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    if: github.ref_name == github.event.repository.default_branch && (github.event_name == 'workflow_dispatch' || vars.EDUVULCAN_ENABLE_SCHEDULE == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      - name: Check diary
+        run: npm run check
+        env:
+          MONITOR_MODE: ${{ inputs.mode || 'live' }}
+          STATE_BRANCH: ${{ github.event.repository.default_branch }}
+          STATE_TOKEN: ${{ github.token }}
+          EDUVULCAN_EMAIL: ${{ secrets.EDUVULCAN_EMAIL }}
+          EDUVULCAN_PASSWORD: ${{ secrets.EDUVULCAN_PASSWORD }}
+          EDUVULCAN_PROFILE: ${{ secrets.EDUVULCAN_PROFILE }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          STATE_KEY: ${{ secrets.STATE_KEY }}

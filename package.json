@@ -1,0 +1,14 @@
+{
+  "name": "eduvulcan-telegram",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node --test",
+    "check": "node monitor.mjs",
+    "diagnose": "node monitor.mjs --diagnose"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "playwright": "1.61.1"
+  }
+}
