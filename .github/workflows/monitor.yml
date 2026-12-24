@@ -3,9 +3,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: "preview: counts only; live: baseline or Telegram notifications"
+        description: "preview: counts; live: notifications; test-week: send current cancellations once"
         type: choice
-        options: [preview, live]
+        options: [preview, live, test-week]
         default: preview
   schedule:
     - cron: '17 */2 * * *'

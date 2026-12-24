@@ -152,9 +152,11 @@ export async function readSchedule(page) {
       if (!subject || !/^\d{1,2}:\d{2}\s*[-–—]\s*\d{1,2}:\d{2}$/u.test(time)) {
         throw new MonitorError('В карточке отмены не распознаны время или предмет.');
       }
+      const summary = `${date} · ${time} · ${subject}`;
       events.push({
         identity: ['cancelled', date, time.replace(/\s/gu, '').replace(/[–—]/gu, '-'), subject],
-        message: `Урок отменён\n${date} · ${time} · ${subject}`,
+        summary,
+        message: `Урок отменён\n${summary}`,
       });
     }
   }
@@ -195,7 +197,7 @@ async function checkDiary(context) {
   await action(diary, 'Oceny').click();
   const grades = await readBothPeriods(diary);
   await action(diary, 'Plan zajęć').click();
-  return [grades, await readTwoWeeks(diary)];
+  return [grades, await (mode === 'test-week' ? readSchedule(diary) : readTwoWeeks(diary))];
 }
 async function diagnose(context) {
   const page = await context.newPage();
@@ -219,9 +221,9 @@ async function diagnose(context) {
 }
 
 async function main() {
-  if (!['live', 'preview'].includes(mode)) throw new MonitorError('Неизвестный режим запуска.');
-  if (mode === 'live' && !diagnostic && process.env.GITHUB_ACTIONS !== 'true') {
-    throw new MonitorError('Режим live доступен только в GitHub Actions.');
+  if (!['live', 'preview', 'test-week'].includes(mode)) throw new MonitorError('Неизвестный режим запуска.');
+  if (mode !== 'preview' && !diagnostic && process.env.GITHUB_ACTIONS !== 'true') {
+    throw new MonitorError('Отправка доступна только в GitHub Actions.');
   }
 
   let stage = 'Запуск Chromium';
@@ -235,8 +237,17 @@ async function main() {
     console.log(`Оценок: ${grades.length}. Отмен: ${cancellations.length}.`);
     if (mode === 'preview') return;
 
+    stage = 'Telegram';
+    const send = await telegramSender();
+    if (mode === 'test-week') {
+      const summary = cancellations.map(event => event.summary).join('\n');
+      await send(`Тест eduVULCAN · Отмены на этой неделе\n\n${summary || 'Отменённых уроков нет.'}`);
+      console.log('Telegram подтвердил отправку тестового сообщения.');
+      return;
+    }
+
     stage = 'Состояние и уведомления';
-    const result = await publish([...grades, ...cancellations], required('STATE_KEY'), githubStore(), await telegramSender());
+    const result = await publish([...grades, ...cancellations], required('STATE_KEY'), githubStore(), send);
     console.log(result.baseline ? 'Исходное состояние сохранено.' : `Уведомлений отправлено: ${result.sent}.`);
   } catch (error) {
     // Playwright errors can include selectors, account names and page content.
